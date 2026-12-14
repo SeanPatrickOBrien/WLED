@@ -64,20 +64,24 @@ static inline uint32_t fl_blend(uint32_t bg, uint32_t fg, uint8_t amt) {
 }
 
 static void mode_flash_lab(void) {
-  const float    rate     = 0.05f * expf(SEGMENT.speed * 0.0235f);      // ~0.05 .. 20 flashes per second
-  const uint32_t slotLen  = (uint32_t)fmaxf(1.0f, 1000.0f / rate);
+  const uint32_t len = SEGLEN;
+  const float    spread   = SEGMENT.custom1 * (1.0f / 255.0f);
+  const uint32_t gsz = 1 + (uint32_t)((len - 1) * spread * spread);   // pixels per flashing group
+  const uint32_t groups = (len + gsz - 1) / gsz;
+  // Rate is per group. Lowest setting: the whole segment flashes about once every 4 s. Top setting: every group flashes 20 times per second.
+  const float    rateMax  = 20.0f, rateMin = 0.25f / groups;
+  const float    rate     = rateMin * expf(SEGMENT.speed * (logf(rateMax / rateMin) * (1.0f / 255.0f)));
   const uint32_t flashLen = (uint32_t)fmaxf(1.0f, 40.0f * expf(SEGMENT.intensity * 0.01693f)); // ~40 ms .. 3 s (never shorter than ~1.5 frames)
   // short flashes are always hard-edged so they reach full brightness; softness fades in as flashes get longer
   const float    soft     = SEGMENT.check1 ? 0.8f * fminf(1.0f, fmaxf(0.0f, ((float)flashLen - 40.0f) / 200.0f)) : 0.0f;
-  const float    spread   = SEGMENT.custom1 * (1.0f / 255.0f);
   const float    minB     = SEGMENT.custom2 * (1.0f / 255.0f);
   const float    chaos    = SEGMENT.custom3 * (1.0f / 31.0f);
+  // chaos skips some slots, so slots are made shorter by the same share to keep the average flash rate as set
+  const uint32_t slotLen  = (uint32_t)fmaxf(1.0f, 1000.0f * (1.0f - chaos * 0.5f) / rate);
   const uint32_t seed     = SEGMENT.check2 ? fl_deviceSeed() : 0;
   const bool     usePal   = SEGMENT.check3;
   const uint32_t cFlash = SEGCOLOR(0), cBg = SEGCOLOR(1);
 
-  const uint32_t len = SEGLEN;
-  const uint32_t gsz = 1 + (uint32_t)((len - 1) * spread * spread);     // pixels per flashing group
   uint32_t lastG = 0xFFFFFFFFu;
   FlashRes fr = {0.0f, 0};
   for (uint32_t i = 0; i < len; i++) {
