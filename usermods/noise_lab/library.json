@@ -1,0 +1,5 @@
+{
+  "name": "noise_lab",
+  "build": { "libArchive": false },
+  "dependencies": {}
+}

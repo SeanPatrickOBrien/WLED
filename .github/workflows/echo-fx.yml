@@ -1,0 +1,45 @@
+name: Build Atom Echo firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - echo-fx
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build atom_echo_fx
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out repository
+      uses: actions/checkout@v4
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: '.nvmrc'
+        cache: 'npm'
+    - name: Install web UI dependencies
+      run: npm ci
+    - name: Cache PlatformIO
+      uses: actions/cache@v4
+      with:
+        path: ~/.platformio/.cache
+        key: pio-echo-${{ hashFiles('platformio.ini') }}
+        restore-keys: pio-echo-
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: 'pip'
+    - name: Install PlatformIO
+      run: pip install -r requirements.txt
+    - name: Build firmware
+      run: pio run -e atom_echo_fx
+    - name: Upload firmware
+      uses: actions/upload-artifact@v4
+      with:
+        name: firmware-atom_echo_fx
+        path: build_output/release/*.bin

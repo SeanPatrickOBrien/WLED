@@ -1,0 +1,5 @@
+{
+  "name": "burst_lab",
+  "build": { "libArchive": false },
+  "dependencies": {}
+}
