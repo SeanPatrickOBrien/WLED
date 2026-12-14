@@ -11,8 +11,12 @@ permissions:
 
 jobs:
   build:
-    name: Build atom_echo_fx
+    name: Build ${{ matrix.environment }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [atom_echo_fx, c3_fx]
     steps:
     - name: Check out repository
       uses: actions/checkout@v4
@@ -27,8 +31,8 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ~/.platformio/.cache
-        key: pio-echo-${{ hashFiles('platformio.ini') }}
-        restore-keys: pio-echo-
+        key: pio-echo-${{ matrix.environment }}-${{ hashFiles('platformio.ini') }}
+        restore-keys: pio-echo-${{ matrix.environment }}-
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
@@ -37,9 +41,11 @@ jobs:
     - name: Install PlatformIO
       run: pip install -r requirements.txt
     - name: Build firmware
-      run: pio run -e atom_echo_fx
+      env:
+        BUILD_ENV: ${{ matrix.environment }}
+      run: pio run -e "$BUILD_ENV"
     - name: Upload firmware
       uses: actions/upload-artifact@v4
       with:
-        name: firmware-atom_echo_fx
+        name: firmware-${{ matrix.environment }}
         path: build_output/release/*.bin
