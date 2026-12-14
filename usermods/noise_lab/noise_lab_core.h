@@ -100,16 +100,25 @@ static inline void cellular(float x, float y, float &f1, float &f2, uint32_t &id
   f2 = sqrtf(d2);
 }
 
-// Soft drifting blobs (lava lamp): one wandering gaussian bump per unit cell, summed
+// Smooth random value over time for cell c: linear-faded steps between random lattice values (0..1).
+static inline float timeNoise(int32_t c, float t, int32_t salt) {
+  int32_t k = (int32_t)floorf(t);
+  return lerpf(rnd01(c, k, salt), rnd01(c, k + 1, salt), fade(t - (float)k));
+}
+
+// Soft drifting blobs (lava lamp): one blob per unit cell. Each blob wanders, swells and dims on its own
+// random, never-repeating schedule (smooth noise over time, not a sine wave), summed together.
 static inline float blobs(float x, float t) {
   int32_t c0 = (int32_t)floorf(x);
   float sum = 0.0f;
+  const float tt = t * 0.25f;
   for (int32_t c = c0 - 1; c <= c0 + 1; c++) {
-    float r1 = rnd01(c, 0, 71), r2 = rnd01(c, 0, 72), r3 = rnd01(c, 0, 73);
-    float p = c + 0.5f + 0.4f * sinf(t * (0.5f + 0.8f * r1) + r2 * 6.2831853f);
-    float s = 0.18f + 0.12f * r3;
+    float sp = 0.7f + 0.6f * rnd01(c, 0, 71);
+    float p = c + 0.5f + 0.9f * (timeNoise(c, tt * sp, 72) - 0.5f);
+    float s = 0.12f + 0.2f * timeNoise(c, tt * 0.8f, 73);
+    float a = 0.35f + 0.65f * timeNoise(c, tt * 0.6f, 74);
     float d = x - p;
-    sum += (0.7f + 0.3f * r1) * expf(-d * d / (2.0f * s * s));
+    sum += a * expf(-d * d / (2.0f * s * s));
   }
   return clamp01(sum);
 }
